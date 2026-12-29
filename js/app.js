@@ -302,7 +302,10 @@
         ` : ""}
 
         <div class="sec-block">
-          <div class="sec-hdr"><span>ΤΙ ΕΧΕΙΣ ΜΠΡΟΣΤΑ ΣΟΥ;</span></div>
+          <div class="sec-hdr">
+            <span>ΤΙ ΕΧΕΙΣ ΜΠΡΟΣΤΑ ΣΟΥ;</span>
+            <button type="button" class="link-btn" data-nav="#/tools">Εργαλεία →</button>
+          </div>
           <div class="topic-grid">
             ${TOPICS.map(t => `
               <button type="button" class="topic-tile" data-nav="#/t/${esc(t.id)}" style="--tcol:${esc(t.color || "var(--accent)")}">
@@ -316,28 +319,6 @@
           </div>
         </div>
 
-        <div class="sec-block">
-          <div class="sec-hdr"><span>ΕΡΓΑΛΕΙΑ</span></div>
-          <div class="tool-grid">
-            <button type="button" class="tool-tile" data-nav="#/q/episodes/piano">
-              <strong>ΓΡΗΓΟΡΟΣ ΕΛΕΓΧΟΣ</strong>
-              <span>ΠΙΑΝΩ; ΚΑΝΩ; ΕΙΔΟΠΟΙΩ; ΛΕΩ;</span>
-            </button>
-            <button type="button" class="tool-tile" data-nav="#/cmp">
-              <strong>ΠΑΓΙΔΕΣ «ΑΥΤΟ Ή ΕΚΕΙΝΟ;»</strong>
-              <span>${COMPARISONS.length} συγκρίσεις που μπερδεύουν</span>
-            </button>
-            <button type="button" class="tool-tile" data-nav="#/all">
-              <strong>ΟΛΑ ΤΑ ΠΕΡΙΣΤΑΤΙΚΑ</strong>
-              <span>${SCENARIOS.length} κάρτες σε έναν κατάλογο</span>
-            </button>
-            <button type="button" class="tool-tile" data-nav="#/lib/fines">
-              <strong>ΒΙΒΛΙΟΘΗΚΗ &amp; ΦΕΚ</strong>
-              <span>Πρόστιμα · Ποινές · Νόμοι</span>
-            </button>
-          </div>
-        </div>
-
         ${recent.length ? `
           <div class="sec-block">
             <div class="sec-hdr"><span>ΠΡΟΣΦΑΤΑ</span></div>
@@ -348,11 +329,6 @@
         ` : ""}
 
         <footer class="home-foot">
-          <div class="foot-links">
-            <a href="${esc(META.links.kok)}" target="_blank" rel="noopener">ΚΟΚ Τσέπης ↗</a>
-            <a href="${esc(META.links.anafora)}" target="_blank" rel="noopener">Αναφορά Τσέπης ↗</a>
-            <a href="${esc(META.links.elasDV)}" target="_blank" rel="noopener">ΕΛΑΣ Ενδοοικογ. ↗</a>
-          </div>
           <div>Μνημόνιο Τσέπης v${esc(META.version)} · Δεδομένα ${esc(META.dataVersion)} · Offline PWA</div>
           <div>Επιχειρησιακό βοήθημα μνήμης — δεν υποκαθιστά τον νόμο, τις διαταγές ή την καθοδήγηση Αξ. Υπηρεσίας / Εισαγγελέα.</div>
         </footer>
@@ -395,7 +371,52 @@
     `;
   }
 
-  /* ==================== 1C. ΟΛΑ ΤΑ ΠΕΡΙΣΤΑΤΙΚΑ (#/all) ==================== */
+  /* ==================== 1C. ΕΡΓΑΛΕΙΑ & ΒΙΒΛΙΟΘΗΚΗ (#/tools) ==================== */
+
+  function renderTools() {
+    const tools = [
+      { nav: "#/q/episodes/piano", title: "Γρήγορος Έλεγχος Πεδίου", sub: "ΠΙΑΝΩ; · ΚΑΝΩ; · ΕΙΔΟΠΟΙΩ; · ΛΕΩ;" },
+      { nav: "#/cmp", title: "Συγκρίσεις «Αυτό ή Εκείνο;»", sub: `${COMPARISONS.length} παγίδες + ${((QUICK && QUICK.dich) || []).length} διακρίσεις πεδίου` },
+      { nav: "#/all", title: "Όλα τα περιστατικά", sub: `${SCENARIOS.length} κάρτες σε έναν κατάλογο, ανά θέμα` },
+      { nav: "#/lib/fines", title: "Βιβλιοθήκη & ΦΕΚ", sub: "Πρόστιμα · Ποινές · Νόμοι/ΦΕΚ · Ανοιχτά σημεία · Γλωσσάρι" },
+      { nav: "#/settings", title: "Ρυθμίσεις βάρδιας", sub: "Θέμα, μεγάλα γράμματα, τηλέφωνα Α.Τ." }
+    ];
+
+    return `
+      <section class="view-wrap">
+        <div class="view-top">
+          <button type="button" class="back-btn" data-nav="#/">← Αρχική</button>
+          <div class="view-title">
+            <h1>ΕΡΓΑΛΕΙΑ &amp; ΒΙΒΛΙΟΘΗΚΗ</h1>
+            <div class="view-sub">Ό,τι δεν είναι περιστατικό — δευτερεύοντα βοηθήματα</div>
+          </div>
+        </div>
+
+        <div class="sc-list">
+          ${tools.map(t => `
+            <div class="sc-row" data-nav="${esc(t.nav)}">
+              <div class="sc-row-main">
+                <div class="sc-row-title">${esc(t.title)}</div>
+                <div class="sc-row-sub">${esc(t.sub)}</div>
+              </div>
+              <span class="sr-arr">›</span>
+            </div>
+          `).join("")}
+        </div>
+
+        <div class="sec-block">
+          <div class="sec-hdr"><span>ΕΞΩΤΕΡΙΚΕΣ ΓΕΦΥΡΕΣ</span></div>
+          <div class="bridge-row">
+            <a class="ext-chip" href="${esc(META.links.kok)}" target="_blank" rel="noopener">ΚΟΚ Τσέπης ↗</a>
+            <a class="ext-chip" href="${esc(META.links.anafora)}" target="_blank" rel="noopener">Αναφορά Τσέπης ↗</a>
+            <a class="ext-chip" href="${esc(META.links.elasDV)}" target="_blank" rel="noopener">ΕΛΑΣ Ενδοοικογ. ↗</a>
+          </div>
+        </div>
+      </section>
+    `;
+  }
+
+  /* ==================== 1D. ΟΛΑ ΤΑ ΠΕΡΙΣΤΑΤΙΚΑ (#/all) ==================== */
 
   function renderAll(portalFilter) {
     const filtered = portalFilter ? SCENARIOS.filter(s => s.portal === portalFilter) : null;
@@ -1031,6 +1052,8 @@
       html = renderHome();
     } else if (route === "t" && parts[1]) {
       html = renderTopic(parts[1]);
+    } else if (route === "tools") {
+      html = renderTools();
     } else if (route === "all") {
       html = renderAll(parts[1] || "");
     } else if (route === "c" && parts[1]) {
