@@ -1,0 +1,25 @@
+{
+  "name": "Μνημόνιο Τσέπης — Περιπολικό",
+  "short_name": "Μνημόνιο",
+  "description": "Άμεση νομική καθοδήγηση περιπολίας στον δρόμο — Κανόνας των 2 Ματιών.",
+  "lang": "el",
+  "start_url": "./#/",
+  "scope": "./",
+  "display": "standalone",
+  "orientation": "portrait-primary",
+  "background_color": "#0b1220",
+  "theme_color": "#0b1220",
+  "icons": [
+    { "src": "icons/icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "icons/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Καυγάς / Βία", "url": "./#/p/episodes" },
+    { "name": "Ενδοοικογενειακή", "url": "./#/p/dv" },
+    { "name": "Θόρυβος / Δρόμος", "url": "./#/p/noise" },
+    { "name": "Μαγαζί / ΚΥΕ", "url": "./#/p/shops" },
+    { "name": "Ζώα", "url": "./#/p/animals" },
+    { "name": "Συγκρίσεις", "url": "./#/cmp" }
+  ]
+}
