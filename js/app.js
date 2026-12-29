@@ -25,6 +25,12 @@
   const POINE_MAP = Object.fromEntries(POINES.map(p => [p.id, p]));
   const PORTAL_MAP = Object.fromEntries((META.portals || []).map(p => [p.id, p]));
 
+  // Θέματα εισόδου «ΤΙ ΕΧΕΙΣ ΜΠΡΟΣΤΑ ΣΟΥ;» (data/topics.js)
+  const TOPICS = window.MNIM_TOPICS || [];
+  const TOPIC_MAP = Object.fromEntries(TOPICS.map(t => [t.id, t]));
+  const TOPIC_OF = {};
+  for (const t of TOPICS) for (const sid of (t.items || [])) TOPIC_OF[sid] = t;
+
   // Cache για lazy-loaded verbatim chunks ΦΕΚ
   const chunkCache = {};
 
@@ -130,6 +136,13 @@
     }).catch(() => {});
   }
 
+  function syncHeaderHeight() {
+    const hdr = document.querySelector(".top-hdr");
+    if (!hdr) return;
+    const h = hdr.offsetHeight;
+    if (h > 0) document.documentElement.style.setProperty("--hdr-h", h + "px");
+  }
+
   function showToast(msg) {
     let el = document.getElementById("toast");
     if (!el) {
@@ -151,13 +164,14 @@
     if (!el || !window.MNIM_QUIET_HOURS) return;
     const qh = window.MNIM_QUIET_HOURS.compute(new Date());
     el.innerHTML =
-      `<button type="button" class="qh-pill ${qh.inQuiet ? "qh-on" : "qh-off"}" data-nav="#/p/noise" title="Ώρες κοινής ησυχίας ${qh.season}">` +
+      `<button type="button" class="qh-pill ${qh.inQuiet ? "qh-on" : "qh-off"}" data-nav="#/t/thoryvos" title="Ώρες κοινής ησυχίας ${qh.season}">` +
         `<span class="qh-dot"></span>` +
         `<span>${qh.inQuiet ? "ΚΟΙΝΗ ΗΣΥΧΙΑ ΤΩΡΑ" : "ΕΚΤΟΣ ΗΣΥΧΙΑΣ"} · ${qh.hoursLabel}</span>` +
       `</button>` +
       `<button type="button" class="qh-pill ${qh.isNightSearch ? "qh-night-on" : "qh-night-off"}" data-nav="#/cmp/cmp-isyxia-ereyna" title="Ώρες νυχτερινής έρευνας κατοικίας (ΚΠΔ 256)">` +
         `<span>${qh.isNightSearch ? "ΝΥΧΤΕΡΙΝΗ ΕΡΕΥΝΑ (" + qh.nightLabel + ")" : "ΕΡΕΥΝΑ ΚΑΤΟΙΚΙΑΣ: " + qh.nightLabel}</span>` +
       `</button>`;
+    syncHeaderHeight();
   }
 
   /* ==================== LAZY VERBATIM ΦΕΚ LOADER ==================== */
@@ -261,37 +275,11 @@
     `;
   }
 
-  function renderQuickStrip(activePortal) {
-    // Συσχέτιση πύλης με προεπιλεγμένη σκηνή γρήγορων ελέγχων
-    const map = { episodes: "episodes", dv: "dv", noise: "noise", shops: "shops", animals: "animals", planning: "planning" };
-    const scene = map[activePortal] || "episodes";
-    return `
-      <div class="quick-strip">
-        ${META.quickTabs.map(t =>
-          `<button type="button" class="qs-btn" data-nav="#/q/${scene}/${t.key}"><strong>${esc(t.label)}</strong><span>${esc(t.sub)}</span></button>`
-        ).join("")}
-      </div>
-    `;
-  }
-
-  /* ==================== 1. HOME VIEW (#/) ==================== */
+  /* ==================== 1. HOME VIEW (#/) — ΜΙΑ ΕΙΣΟΔΟΣ ==================== */
 
   function renderHome() {
     const pins = S.getPins().map(id => SCENARIO_MAP[id]).filter(Boolean);
     const recent = S.getRecent().map(id => SCENARIO_MAP[id]).filter(Boolean);
-    const primaryPortals = META.portals.filter(p => p.primary);
-    const secondaryPortals = META.portals.filter(p => !p.primary);
-
-    const quickChips = [
-      { q: "308", label: "308 vs 309" },
-      { q: "167", label: "ΠΚ 167 (21.12.26)" },
-      { q: "φτυσιμο", label: "Φτύσιμο 361/315Α" },
-      { q: "σφραγιση", label: "Σφράγιση 10 ημ." },
-      { q: "ναυλον", label: "Νάιλον ΚΥΕ" },
-      { q: "chip", label: "Chip / 10 εργάσιμες" },
-      { q: "εντυπο δομων", label: "Έντυπο ΔΟΜΩΝ" },
-      { q: "313", label: "Συμπλοκή 313" }
-    ];
 
     return `
       <section class="home-wrap">
@@ -299,96 +287,72 @@
           <div class="search-box">
             <span class="search-ico" aria-hidden="true">⌕</span>
             <input id="homeSearch" type="search" autocomplete="off" spellcheck="false"
-              placeholder="Γράψε περιστατικό ή άρθρο (π.χ. φτύσιμο, 309, σφράγιση, chip)…"
-              aria-label="Αναζήτηση σεναρίου ή άρθρου" />
+              placeholder="Τι έχεις μπροστά σου; π.χ. φτύσιμο, 309, σφράγιση, chip…"
+              aria-label="Αναζήτηση περιστατικού ή άρθρου" />
             <button type="button" id="homeSearchClear" class="search-clear hidden" aria-label="Καθαρισμός">✕</button>
-          </div>
-          <div class="chip-scroll">
-            ${quickChips.map(c => `<button type="button" class="qchip" data-q="${esc(c.q)}">${esc(c.label)}</button>`).join("")}
           </div>
           <div id="homeSearchResults" class="search-results hidden"></div>
         </div>
 
         ${pins.length ? `
           <div class="sec-block">
-            <div class="sec-hdr"><span>★ ΚΑΡΦΙΤΣΩΜΕΝΑ ΓΙΑ ΤΗ ΒΑΡΔΙΑ</span></div>
+            <div class="sec-hdr"><span>★ ΚΑΡΦΙΤΣΩΜΕΝΑ</span></div>
             <div class="sc-list">${pins.map(scenarioRowHTML).join("")}</div>
           </div>
         ` : ""}
 
         <div class="sec-block">
-          <div class="sec-hdr"><span>ΠΥΛΕΣ ΠΕΔΙΟΥ — ΔΙΑΛΕΞΕ ΠΕΡΙΣΤΑΤΙΚΟ</span></div>
-          <div class="portal-grid">
-            ${primaryPortals.map(p => {
-              const cnt = SCENARIOS.filter(s => s.portal === p.id).length;
-              const isCross = p.id === "minors";
-              return `
-                <button type="button" class="portal-tile ${isCross ? "portal-cross" : ""}" data-nav="#/p/${p.id}" style="--pcol:${p.color}">
-                  <span class="pt-top">
-                    <span class="pt-title">${esc(p.label)}</span>
-                    <span class="pt-cnt">${cnt}</span>
-                  </span>
-                  <span class="pt-sub">${esc(p.sub)}</span>
-                </button>
-              `;
-            }).join("")}
-          </div>
-          <div class="portal-grid-2">
-            ${secondaryPortals.map(p => {
-              const cnt = SCENARIOS.filter(s => s.portal === p.id).length;
-              return `
-                <button type="button" class="portal-tile portal-mini" data-nav="#/p/${p.id}" style="--pcol:${p.color}">
-                  <span class="pt-top">
-                    <span class="pt-title">${esc(p.label)}</span>
-                    <span class="pt-cnt">${cnt}</span>
-                  </span>
-                  <span class="pt-sub">${esc(p.sub)}</span>
-                </button>
-              `;
-            }).join("")}
-          </div>
-        </div>
-
-        <div class="sec-block">
-          <div class="sec-hdr">
-            <span>ΡΩΤΗΣΤΕ ΣΤΟΝ ΔΡΟΜΟ (1 ΔΕΥΤΕΡΟΛΕΠΤΟ)</span>
-          </div>
-          ${renderQuickStrip("episodes")}
-        </div>
-
-        <div class="sec-block">
-          <div class="sec-hdr">
-            <span>ΣΥΓΚΡΙΣΕΙΣ «ΑΥΤΟ Ή ΕΚΕΙΝΟ;» (12 ΠΑΓΙΔΕΣ)</span>
-            <button type="button" class="link-btn" data-nav="#/cmp">Όλες (12) →</button>
-          </div>
-          <div class="cmp-preview-grid">
-            ${COMPARISONS.slice(0, 4).map(c => `
-              <button type="button" class="cmp-mini" data-nav="#/cmp/${c.id}">
-                <span class="cmp-mini-tag">${esc(c.left.tag.split("·")[0].trim())} vs ${esc(c.right.tag.split("·")[0].trim())}</span>
-                <span class="cmp-mini-t">${esc(c.title)}</span>
+          <div class="sec-hdr"><span>ΤΙ ΕΧΕΙΣ ΜΠΡΟΣΤΑ ΣΟΥ;</span></div>
+          <div class="topic-grid">
+            ${TOPICS.map(t => `
+              <button type="button" class="topic-tile" data-nav="#/t/${esc(t.id)}" style="--tcol:${esc(t.color || "var(--accent)")}">
+                <span class="tt-top">
+                  <span class="tt-title">${esc(t.label)}</span>
+                  <span class="tt-cnt">${(t.items || []).length}</span>
+                </span>
+                <span class="tt-sub">${esc(t.sub || "")}</span>
               </button>
             `).join("")}
           </div>
         </div>
 
-        ${recent.length ? `
-          <div class="sec-block">
-            <div class="sec-hdr"><span>ΠΡΟΣΦΑΤΑ ΑΝΟΙΓΜΕΝΑ</span></div>
-            <div class="sc-list">${recent.slice(0, 4).map(scenarioRowHTML).join("")}</div>
-          </div>
-        ` : ""}
-
         <div class="sec-block">
-          <div class="sec-hdr"><span>ΕΞΩΤΕΡΙΚΕΣ ΓΕΦΥΡΕΣ & ΒΙΒΛΙΟΘΗΚΗ</span></div>
-          <div class="ext-grid">
-            <a class="ext-btn" href="${META.links.kok}" target="_blank" rel="noopener">ΚΟΚ Τσέπης</a>
-            <a class="ext-btn" href="${META.links.anafora}" target="_blank" rel="noopener">Αναφορά Τσέπης</a>
-            <a class="ext-btn" href="${META.links.elasDV}" target="_blank" rel="noopener">ΕΛΑΣ Ενδοοικογ.</a>
-            <button type="button" class="ext-btn ext-lib" data-nav="#/lib/fines">Βιβλιοθήκη & ΦΕΚ →</button>
+          <div class="sec-hdr"><span>ΕΡΓΑΛΕΙΑ</span></div>
+          <div class="tool-grid">
+            <button type="button" class="tool-tile" data-nav="#/q/episodes/piano">
+              <strong>ΓΡΗΓΟΡΟΣ ΕΛΕΓΧΟΣ</strong>
+              <span>ΠΙΑΝΩ; ΚΑΝΩ; ΕΙΔΟΠΟΙΩ; ΛΕΩ;</span>
+            </button>
+            <button type="button" class="tool-tile" data-nav="#/cmp">
+              <strong>ΠΑΓΙΔΕΣ «ΑΥΤΟ Ή ΕΚΕΙΝΟ;»</strong>
+              <span>${COMPARISONS.length} συγκρίσεις που μπερδεύουν</span>
+            </button>
+            <button type="button" class="tool-tile" data-nav="#/all">
+              <strong>ΟΛΑ ΤΑ ΠΕΡΙΣΤΑΤΙΚΑ</strong>
+              <span>${SCENARIOS.length} κάρτες σε έναν κατάλογο</span>
+            </button>
+            <button type="button" class="tool-tile" data-nav="#/lib/fines">
+              <strong>ΒΙΒΛΙΟΘΗΚΗ &amp; ΦΕΚ</strong>
+              <span>Πρόστιμα · Ποινές · Νόμοι</span>
+            </button>
           </div>
         </div>
 
+        ${recent.length ? `
+          <div class="sec-block">
+            <div class="sec-hdr"><span>ΠΡΟΣΦΑΤΑ</span></div>
+            <div class="recent-strip">
+              ${recent.slice(0, 8).map(s => `<button type="button" class="recent-chip" data-nav="#/c/${esc(s.id)}">${esc(s.title)}</button>`).join("")}
+            </div>
+          </div>
+        ` : ""}
+
         <footer class="home-foot">
+          <div class="foot-links">
+            <a href="${esc(META.links.kok)}" target="_blank" rel="noopener">ΚΟΚ Τσέπης ↗</a>
+            <a href="${esc(META.links.anafora)}" target="_blank" rel="noopener">Αναφορά Τσέπης ↗</a>
+            <a href="${esc(META.links.elasDV)}" target="_blank" rel="noopener">ΕΛΑΣ Ενδοοικογ. ↗</a>
+          </div>
           <div>Μνημόνιο Τσέπης v${esc(META.version)} · Δεδομένα ${esc(META.dataVersion)} · Offline PWA</div>
           <div>Επιχειρησιακό βοήθημα μνήμης — δεν υποκαθιστά τον νόμο, τις διαταγές ή την καθοδήγηση Αξ. Υπηρεσίας / Εισαγγελέα.</div>
         </footer>
@@ -396,88 +360,94 @@
     `;
   }
 
-  /* ==================== 2. PORTAL VIEW (#/p/:id) ==================== */
+  /* ==================== 1B. ΘΕΜΑ ΠΕΡΙΣΤΑΤΙΚΩΝ (#/t/:topic) ==================== */
 
-  function renderPortal(portalId, activeGroup) {
-    const p = PORTAL_MAP[portalId];
-    if (!p) return renderHome();
-    const items = SCENARIOS.filter(s => s.portal === portalId);
-    const groups = [];
-    for (const s of items) {
-      if (!groups.includes(s.group)) groups.push(s.group);
-    }
-    const filtered = activeGroup && groups.includes(activeGroup)
-      ? items.filter(s => s.group === activeGroup)
-      : items;
-
-    const relatedQuick = { episodes: "episodes", dv: "dv", noise: "noise", shops: "shops", animals: "animals", planning: "planning" }[portalId];
-    const relatedCmp = COMPARISONS.filter(c =>
-      items.some(s => (s.compareIds || []).includes(c.id))
-    );
+  function renderTopic(topicId) {
+    const t = TOPIC_MAP[topicId];
+    if (!t) return renderHome();
+    const items = (t.items || []).map(id => SCENARIO_MAP[id]).filter(Boolean);
 
     return `
       <section class="view-wrap">
         <div class="view-top">
           <button type="button" class="back-btn" data-nav="#/">← Αρχική</button>
-          <div class="view-title" style="border-left:4px solid ${p.color};padding-left:10px">
-            <h1>${esc(p.label)}</h1>
-            <div class="view-sub">${esc(p.sub)} · ${items.length} κάρτες</div>
+          <div class="view-title" style="border-left:4px solid ${esc(t.color || "var(--accent)")};padding-left:10px">
+            <h1>${esc(t.label)}</h1>
+            <div class="view-sub">${esc(t.sub || "")} · ${items.length} περιστατικά</div>
           </div>
         </div>
 
-        ${portalId === "kok" ? `
-          <a class="kok-banner" href="${META.links.kok}" target="_blank" rel="noopener">
+        ${t.bridge === "kok" ? `
+          <a class="kok-banner" href="${esc(META.links.kok)}" target="_blank" rel="noopener">
             <strong>Άνοιγμα «ΚΟΚ Τσέπης» (ν.5209/2025)</strong>
-            <span>Για ακριβή πρόστιμα, αφαιρέσεις διπλώματος & κωδικούς παραβάσεων</span>
+            <span>Ακριβή πρόστιμα, αφαιρέσεις διπλώματος &amp; κωδικοί παράβασης</span>
           </a>
         ` : ""}
 
-        ${groups.length > 1 ? `
-          <div class="filter-bar">
-            <button type="button" class="fchip ${!activeGroup ? "active" : ""}" data-pgroup="${portalId}|">Όλα (${items.length})</button>
-            ${groups.map(g => {
-              const cnt = items.filter(x => x.group === g).length;
-              return `<button type="button" class="fchip ${activeGroup === g ? "active" : ""}" data-pgroup="${portalId}|${esc(g)}">${esc(g)} (${cnt})</button>`;
-            }).join("")}
-          </div>
-        ` : ""}
-
         <div class="sc-list">
-          ${filtered.map(scenarioRowHTML).join("")}
+          ${items.map(scenarioRowHTML).join("")}
         </div>
 
-        ${relatedCmp.length ? `
-          <div class="sec-block">
-            <div class="sec-hdr"><span>ΣΥΓΚΡΙΣΕΙΣ «ΑΥΤΟ Ή ΕΚΕΙΝΟ;» ΓΙΑ ΑΥΤΗΝ ΤΗΝ ΠΥΛΗ</span></div>
-            <div class="cmp-preview-grid">
-              ${relatedCmp.map(c => `
-                <button type="button" class="cmp-mini" data-nav="#/cmp/${c.id}">
-                  <span class="cmp-mini-tag">${esc(c.left.tag.split("·")[0].trim())} vs ${esc(c.right.tag.split("·")[0].trim())}</span>
-                  <span class="cmp-mini-t">${esc(c.title)}</span>
-                </button>
-              `).join("")}
-            </div>
-          </div>
-        ` : ""}
-
-        ${relatedQuick ? `
-          <div class="sec-block">
-            <div class="sec-hdr"><span>ΓΡΗΓΟΡΟΣ ΕΛΕΓΧΟΣ (ΠΙΑΝΩ / ΚΑΝΩ / ΕΙΔΟΠΟΙΩ / ΛΕΩ)</span></div>
-            ${renderQuickStrip(relatedQuick)}
-          </div>
-        ` : ""}
+        <div class="topic-foot">
+          <button type="button" class="link-btn" data-nav="#/all">Όλα τα περιστατικά (${SCENARIOS.length}) →</button>
+        </div>
       </section>
     `;
   }
 
-  /* ==================== 3. 2-GLANCE DECISION CARD (#/c/:id) ==================== */
+  /* ==================== 1C. ΟΛΑ ΤΑ ΠΕΡΙΣΤΑΤΙΚΑ (#/all) ==================== */
 
-  function renderCard(id) {
+  function renderAll(portalFilter) {
+    const filtered = portalFilter ? SCENARIOS.filter(s => s.portal === portalFilter) : null;
+    const portal = portalFilter ? PORTAL_MAP[portalFilter] : null;
+
+    const body = filtered
+      ? `<div class="sc-list">${filtered.map(scenarioRowHTML).join("") || '<div class="muted">Κανένα περιστατικό.</div>'}</div>`
+      : TOPICS.map(t => `
+          <div class="sec-block">
+            <div class="sec-hdr">
+              <span>${esc(t.label)} (${(t.items || []).length})</span>
+              <button type="button" class="link-btn" data-nav="#/t/${esc(t.id)}">Άνοιγμα →</button>
+            </div>
+            <div class="sc-list">${(t.items || []).map(id => SCENARIO_MAP[id]).filter(Boolean).map(scenarioRowHTML).join("")}</div>
+          </div>
+        `).join("");
+
+    return `
+      <section class="view-wrap">
+        <div class="view-top">
+          <button type="button" class="back-btn" data-nav="#/">← Αρχική</button>
+          <div class="view-title">
+            <h1>${portal ? esc(portal.label) : "ΟΛΑ ΤΑ ΠΕΡΙΣΤΑΤΙΚΑ"}</h1>
+            <div class="view-sub">${portal ? esc(portal.sub || "") : `${SCENARIOS.length} περιστατικά · ένας κατάλογος, χωρίς κρυφά μενού`}</div>
+          </div>
+        </div>
+        ${body}
+      </section>
+    `;
+  }
+  /* ==================== 3. ΚΑΡΤΑ ΠΕΡΙΣΤΑΤΙΚΟΥ (#/c/:id) — 3 ΚΑΡΤΕΛΕΣ ==================== */
+
+  function cardTabsHTML(c, tab, cls) {
+    const tabs = [
+      { id: "now", label: "1 · ΤΩΡΑ" },
+      { id: "proc", label: "2 · ΔΙΑΔΙΚΑΣΙΑ" },
+      { id: "rep", label: "3 · ΑΝΑΦΟΡΑ & ΝΟΜΟΣ" }
+    ];
+    return `
+      <div class="${cls}" role="tablist" aria-label="Καρτέλες περιστατικού">
+        ${tabs.map(x => `<button type="button" class="ctab ${x.id === tab ? "active" : ""}" data-nav="#/c/${esc(c.id)}/${x.id}">${x.label}</button>`).join("")}
+      </div>
+    `;
+  }
+
+  function renderCard(id, rawTab) {
     const c = SCENARIO_MAP[id];
     if (!c) return renderHome();
     S.addRecent(id);
 
-    const portal = PORTAL_MAP[c.portal];
+    const tab = (rawTab === "proc" || rawTab === "rep") ? rawTab : "now";
+    const topic = TOPIC_OF[c.id] || null;
     const pinned = S.isPinned(c.id);
     const linkedPoines = (c.exactPoines || []).map(pid => POINE_MAP[pid]).filter(Boolean);
     const linkedFines = (c.exactFines || []).map(fid => FINE_MAP[fid]).filter(Boolean);
@@ -499,18 +469,151 @@
       return "";
     }).join("");
 
+    /* ---- ΚΑΡΤΕΛΑ 1: ΤΩΡΑ (πρώτη ματιά) ---- */
+    const nowHTML = `
+      <div class="g1-do">
+        <div class="g1-lbl">ΚΑΝΕ ΤΩΡΑ</div>
+        <div class="g1-txt">${esc(c.doNow)}</div>
+      </div>
+
+      <div class="g1-red">
+        <div class="g1-lbl">ΚΟΚΚΙΝΗ ΓΡΑΜΜΗ / ΠΑΓΙΔΑ</div>
+        <div class="g1-txt">${esc(c.redLine)}</div>
+      </div>
+
+      ${linkedCmp.length ? `
+        <div class="trap-strip">
+          <span class="trap-lbl">ΜΗΝ ΤΑ ΜΠΕΡΔΕΨΕΙΣ:</span>
+          ${linkedCmp.map(cm => `<button type="button" class="trap-chip" data-nav="#/cmp/${esc(cm.id)}">${esc(cm.left.tag.split("·")[0].trim())} vs ${esc(cm.right.tag.split("·")[0].trim())} →</button>`).join("")}
+        </div>
+      ` : ""}
+
+      <div class="next-row">
+        <button type="button" class="next-btn" data-nav="#/c/${esc(c.id)}/proc">
+          <strong>2 · ΔΙΑΔΙΚΑΣΙΑ</strong>
+          <span>Σύλληψη · Ειδοποιώ · Έγγραφα · Ποσά</span>
+        </button>
+        <button type="button" class="next-btn" data-nav="#/c/${esc(c.id)}/rep">
+          <strong>3 · ΑΝΑΦΟΡΑ &amp; ΝΟΜΟΣ</strong>
+          <span>Τι γράφω · Ποινές · ΦΕΚ</span>
+        </button>
+      </div>
+    `;
+
+    /* ---- ΚΑΡΤΕΛΑ 2: ΔΙΑΔΙΚΑΣΙΑ (δεύτερη ματιά) ---- */
+    const procHTML = `
+      <div class="g2-grid">
+        <div class="g2-box">
+          <div class="g2-lbl">ΣΥΛΛΗΨΗ / ΔΙΩΞΗ</div>
+          <div class="g2-txt">${esc(c.arrestRule)}</div>
+        </div>
+        <div class="g2-box">
+          <div class="g2-lbl">ΕΙΔΟΠΟΙΩ</div>
+          <div class="g2-txt">${esc(c.notify)}</div>
+        </div>
+        <div class="g2-box">
+          <div class="g2-lbl">ΕΓΓΡΑΦΑ &amp; ΠΡΟΘΕΣΜΙΕΣ</div>
+          <div class="g2-txt">${esc(c.docs)}</div>
+        </div>
+        <div class="g2-box g2-nums">
+          <div class="g2-lbl">ΠΟΣΑ / ΟΡΙΑ / ΚΛΙΜΑΚΙΑ</div>
+          <div class="g2-txt">${esc(c.keyNumbers)}</div>
+        </div>
+      </div>
+
+      ${c.watch ? `
+        <div class="safe-open">
+          <div class="so-hdr">ΠΡΟΣΟΧΗ / ΠΑΓΙΔΑ</div>
+          <p>${esc(c.watch)}</p>
+        </div>
+      ` : ""}
+
+      ${c.safeOpen ? `
+        <div class="safe-open">
+          <div class="so-hdr">ΕΚΚΡΕΜΕΣ ΝΟΜΙΚΟ ΣΗΜΕΙΟ</div>
+          <p>${esc(c.safeOpen)}</p>
+        </div>
+      ` : ""}
+    `;
+
+    /* ---- ΚΑΡΤΕΛΑ 3: ΑΝΑΦΟΡΑ & ΝΟΜΟΣ ---- */
+    const repHTML = `
+      ${c.report && c.report.length ? `
+        <div class="g2-report">
+          <div class="g2-lbl">ΤΙ ΓΡΑΦΩ ΣΤΗΝ ΑΝΑΦΟΡΑ</div>
+          <ul>${c.report.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
+          ${REPORT_HINTS.monades && (c.portal === "episodes" || c.portal === "dv" || c.portal === "noise") ? `<div class="rep-hint">${esc(REPORT_HINTS.monades)}</div>` : ""}
+          <div class="rep-actions">
+            <button type="button" class="act-btn" data-copy="${esc(copyPayload)}">Αντιγραφή σημείων</button>
+          </div>
+        </div>
+      ` : ""}
+
+      ${(linkedPoines.length || linkedFines.length) ? `
+        <div class="linked-sec">
+          <div class="sec-hdr"><span>ΑΚΡΙΒΕΙΣ ΠΟΙΝΕΣ &amp; ΠΡΟΣΤΙΜΑ</span></div>
+          ${linkedPoines.map(p => `
+            <div class="pen-card pen-poine">
+              <div class="pen-top">
+                <span class="pen-tag">ΠΟΙΝΙΚΗ ΔΙΑΤΑΞΗ</span>
+                <strong>${esc(p.offense)}</strong>
+              </div>
+              <div class="pen-body">
+                <span><strong>Είδος:</strong> ${esc(p.eidos || "—")}</span>
+                ${p.filakisi ? `<span><strong>Στέρηση:</strong> ${esc(p.filakisi)}</span>` : ""}
+                ${formatXrimatiki(p.xrimatikiEuro) ? `<span><strong>Χρηματική:</strong> ${esc(formatXrimatiki(p.xrimatikiEuro))}</span>` : ""}
+                ${formatMonades(p.imerisiesMonades) ? `<span><strong>Μονάδες:</strong> ${esc(formatMonades(p.imerisiesMonades))}</span>` : ""}
+                ${p.dioxi ? `<span><strong>Δίωξη:</strong> ${esc(p.dioxi)}</span>` : ""}
+                ${p.adminMeasure ? `<span><strong>Μέτρο:</strong> ${esc(p.adminMeasure)}</span>` : ""}
+              </div>
+              ${p.note ? `<div class="pen-note">${esc(p.note)}</div>` : ""}
+            </div>
+          `).join("")}
+          ${linkedFines.map(f => `
+            <div class="pen-card pen-fine">
+              <div class="pen-top">
+                <span class="pen-tag pen-tag-fine">${f.amountEuro != null ? esc(money(f.amountEuro)) : "ΠΡΟΣΤΙΜΟ"}</span>
+                <strong>${esc(f.case)}</strong>
+              </div>
+              <div class="pen-body">
+                ${f.per ? `<span><strong>Κλιμάκωση:</strong> ${esc(f.per)}</span>` : ""}
+                ${f.authority ? `<span><strong>Αρχή:</strong> ${esc(f.authority)}</span>` : ""}
+                ${formatDeadline(f.deadline) ? `<span><strong>Προθεσμία:</strong> ${esc(formatDeadline(f.deadline))}</span>` : ""}
+                ${f.remedy ? `<span><strong>Ένδικο:</strong> ${esc(f.remedy)}</span>` : ""}
+                ${f.adminMeasure ? `<span><strong>Διοικ. μέτρο:</strong> ${esc(f.adminMeasure)}</span>` : ""}
+              </div>
+              ${f.note ? `<div class="pen-note">${esc(f.note)}</div>` : ""}
+            </div>
+          `).join("")}
+        </div>
+      ` : ""}
+
+      <div class="law-pills-wrap">
+        <div class="sec-hdr"><span>ΔΙΑΤΑΞΕΙΣ — ΠΑΤΑ ΓΙΑ ΑΥΤΟΥΣΙΟ ΦΕΚ</span></div>
+        <div class="law-pills">${lawPillsHTML(c.legal)}</div>
+      </div>
+
+      ${bridgesHTML ? `<div class="bridge-row">${bridgesHTML}</div>` : ""}
+
+      ${linkedSee.length ? `
+        <div class="sec-block">
+          <div class="sec-hdr"><span>ΣΥΝΑΦΗ ΠΕΡΙΣΤΑΤΙΚΑ</span></div>
+          <div class="sc-list">${linkedSee.map(scenarioRowHTML).join("")}</div>
+        </div>
+      ` : ""}
+    `;
+
     return `
       <article class="card-wrap">
         <div class="card-nav">
-          <button type="button" class="back-btn" data-nav="#/p/${esc(c.portal)}">← ${esc(portal ? portal.label : "Πίσω")}</button>
+          <button type="button" class="back-btn" data-nav="${topic ? `#/t/${esc(topic.id)}` : "#/"}">← ${esc(topic ? topic.label : "Αρχική")}</button>
           <div class="card-nav-actions">
-            <button type="button" class="act-btn" id="copyCardBtn" data-copy="${esc(copyPayload)}">Αντιγραφή</button>
             <button type="button" class="act-btn ${pinned ? "is-pinned" : ""}" data-pin="${esc(c.id)}" id="cardPinBtn">${pinned ? "★ Καρφιτσωμένο" : "☆ Καρφίτσωμα"}</button>
           </div>
         </div>
 
         <header class="card-hdr">
-          <div class="card-grp">${esc(c.group)}</div>
+          <div class="card-grp">${topic ? esc(topic.label) + " · " : ""}${esc(c.group || "")}</div>
           <h1>${esc(c.title)}</h1>
           ${c.badge ? `
             <div class="card-badges">
@@ -520,122 +623,16 @@
           ` : ""}
         </header>
 
-        <!-- ΜΑΤΙΑ 1: ΑΜΕΣΗ ΕΝΕΡΓΕΙΑ + ΚΟΚΚΙΝΗ ΓΡΑΜΜΗ -->
-        <div class="g1-do">
-          <div class="g1-lbl">ΚΑΝΕ ΤΩΡΑ</div>
-          <div class="g1-txt">${esc(c.doNow)}</div>
-        </div>
+        ${cardTabsHTML(c, tab, "card-tabs")}
 
-        <div class="g1-red">
-          <div class="g1-lbl">ΚΟΚΚΙΝΗ ΓΡΑΜΜΗ / ΠΑΓΙΔΑ</div>
-          <div class="g1-txt">${esc(c.redLine)}</div>
-        </div>
+        ${tab === "now" ? nowHTML : ""}
+        ${tab === "proc" ? procHTML : ""}
+        ${tab === "rep" ? repHTML : ""}
 
-        <!-- ΜΑΤΙΑ 2: ΔΙΑΔΙΚΑΣΙΑ ΠΕΔΙΟΥ -->
-        <div class="g2-grid">
-          <div class="g2-box">
-            <div class="g2-lbl">ΣΥΛΛΗΨΗ / ΔΙΩΞΗ</div>
-            <div class="g2-txt">${esc(c.arrestRule)}</div>
-          </div>
-          <div class="g2-box">
-            <div class="g2-lbl">ΕΙΔΟΠΟΙΩ</div>
-            <div class="g2-txt">${esc(c.notify)}</div>
-          </div>
-          <div class="g2-box">
-            <div class="g2-lbl">ΕΓΓΡΑΦΑ & ΠΡΟΘΕΣΜΙΕΣ</div>
-            <div class="g2-txt">${esc(c.docs)}</div>
-          </div>
-          <div class="g2-box g2-nums">
-            <div class="g2-lbl">ΠΟΣΑ / ΟΡΙΑ / ΚΛΙΜΑΚΙΑ</div>
-            <div class="g2-txt">${esc(c.keyNumbers)}</div>
-          </div>
-        </div>
-
-        ${c.report && c.report.length ? `
-          <div class="g2-report">
-            <div class="g2-lbl">ΤΙ ΓΡΑΦΩ ΣΤΗΝ ΑΝΑΦΟΡΑ</div>
-            <ul>${c.report.map(r => `<li>${esc(r)}</li>`).join("")}</ul>
-            ${REPORT_HINTS.monades && (c.portal === "episodes" || c.portal === "dv" || c.portal === "noise") ? `<div class="rep-hint">${esc(REPORT_HINTS.monades)}</div>` : ""}
-          </div>
-        ` : ""}
-
-        ${c.safeOpen ? `
-          <div class="safe-open">
-            <div class="so-hdr">ΣΗΜΕΙΩΣΗ ΑΣΦΑΛΕΙΑΣ ΠΕΔΙΟΥ (ΕΚΚΡΕΜΟΝ ΝΟΜΙΚΟ ΣΗΜΕΙΟ)</div>
-            <p>${esc(c.safeOpen)}</p>
-          </div>
-        ` : ""}
-
-        ${(linkedPoines.length || linkedFines.length) ? `
-          <div class="linked-sec">
-            <div class="sec-hdr"><span>ΑΚΡΙΒΕΙΣ ΠΟΙΝΕΣ & ΠΡΟΣΤΙΜΑ ΓΙΑ ΑΥΤΟ ΤΟ ΠΕΡΙΣΤΑΤΙΚΟ</span></div>
-            ${linkedPoines.map(p => `
-              <div class="pen-card pen-poine">
-                <div class="pen-top">
-                  <span class="pen-tag">ΠΟΙΝΙΚΗ ΔΙΑΤΑΞΗ</span>
-                  <strong>${esc(p.offense)}</strong>
-                </div>
-                <div class="pen-body">
-                  <span><strong>Είδος:</strong> ${esc(p.eidos || "—")}</span>
-                  ${p.filakisi ? `<span><strong>Στέρηση:</strong> ${esc(p.filakisi)}</span>` : ""}
-                  ${formatXrimatiki(p.xrimatikiEuro) ? `<span><strong>Χρηματική:</strong> ${esc(formatXrimatiki(p.xrimatikiEuro))}</span>` : ""}
-                  ${formatMonades(p.imerisiesMonades) ? `<span><strong>Μονάδες:</strong> ${esc(formatMonades(p.imerisiesMonades))}</span>` : ""}
-                  ${p.dioxi ? `<span><strong>Δίωξη:</strong> ${esc(p.dioxi)}</span>` : ""}
-                  ${p.adminMeasure ? `<span><strong>Μέτρο:</strong> ${esc(p.adminMeasure)}</span>` : ""}
-                </div>
-                ${p.note ? `<div class="pen-note">${esc(p.note)}</div>` : ""}
-              </div>
-            `).join("")}
-            ${linkedFines.map(f => `
-              <div class="pen-card pen-fine">
-                <div class="pen-top">
-                  <span class="pen-tag pen-tag-fine">${f.amountEuro != null ? esc(money(f.amountEuro)) : "ΠΡΟΣΤΙΜΟ"}</span>
-                  <strong>${esc(f.case)}</strong>
-                </div>
-                <div class="pen-body">
-                  ${f.per ? `<span><strong>Κλιμάκωση:</strong> ${esc(f.per)}</span>` : ""}
-                  ${f.authority ? `<span><strong>Αρχή:</strong> ${esc(f.authority)}</span>` : ""}
-                  ${formatDeadline(f.deadline) ? `<span><strong>Προθεσμία:</strong> ${esc(formatDeadline(f.deadline))}</span>` : ""}
-                  ${f.remedy ? `<span><strong>Ένδικο:</strong> ${esc(f.remedy)}</span>` : ""}
-                  ${f.adminMeasure ? `<span><strong>Διοικ. μέτρο:</strong> ${esc(f.adminMeasure)}</span>` : ""}
-                </div>
-                ${f.note ? `<div class="pen-note">${esc(f.note)}</div>` : ""}
-              </div>
-            `).join("")}
-          </div>
-        ` : ""}
-
-        ${linkedCmp.length ? `
-          <div class="sec-block">
-            <div class="sec-hdr"><span>ΜΗΝ ΤΑ ΜΠΕΡΔΕΨΕΙΣ — ΣΥΓΚΡΙΣΗ «ΑΥΤΟ Ή ΕΚΕΙΝΟ;»</span></div>
-            <div class="cmp-preview-grid">
-              ${linkedCmp.map(cm => `
-                <button type="button" class="cmp-mini" data-nav="#/cmp/${cm.id}">
-                  <span class="cmp-mini-tag">${esc(cm.left.tag.split("·")[0].trim())} vs ${esc(cm.right.tag.split("·")[0].trim())}</span>
-                  <span class="cmp-mini-t">${esc(cm.title)}</span>
-                </button>
-              `).join("")}
-            </div>
-          </div>
-        ` : ""}
-
-        <div class="law-pills-wrap">
-          <div class="sec-hdr"><span>ΕΠΑΛΗΘΕΥΜΕΝΕΣ ΔΙΑΤΑΞΕΙΣ (ΠΑΤΑ ΓΙΑ ΑΥΤΟΥΣΙΟ ΦΕΚ)</span></div>
-          <div class="law-pills">${lawPillsHTML(c.legal)}</div>
-        </div>
-
-        ${bridgesHTML ? `<div class="bridge-row">${bridgesHTML}</div>` : ""}
-
-        ${linkedSee.length ? `
-          <div class="sec-block">
-            <div class="sec-hdr"><span>ΣΥΝΑΦΗ ΠΕΡΙΣΤΑΤΙΚΑ</span></div>
-            <div class="sc-list">${linkedSee.map(scenarioRowHTML).join("")}</div>
-          </div>
-        ` : ""}
+        ${cardTabsHTML(c, tab, "card-tabs card-tabs-bottom")}
       </article>
     `;
   }
-
   /* ==================== 4. QUICK CHECK VIEW (#/q/:scene/:tab/:idx) ==================== */
 
   function renderQuickView(sceneKey, tabKey, optIdx) {
@@ -1032,10 +1029,18 @@
 
     if (!route) {
       html = renderHome();
-    } else if (route === "p" && parts[1]) {
-      html = renderPortal(parts[1], parts[2] || "");
+    } else if (route === "t" && parts[1]) {
+      html = renderTopic(parts[1]);
+    } else if (route === "all") {
+      html = renderAll(parts[1] || "");
     } else if (route === "c" && parts[1]) {
-      html = renderCard(parts[1]);
+      html = renderCard(parts[1], parts[2] || "now");
+    } else if (route === "p" && parts[1]) {
+      // Παλιές πύλες (#/p/:id) -> αντιστοίχιση σε θέμα (τα παλιά bookmarks δουλεύουν)
+      const legacyPortal = { dv: "spiti", noise: "thoryvos", shops: "magazi", animals: "zoa", minors: "anilikos", kok: "troxaio", planning: "ergotaksio" };
+      html = legacyPortal[parts[1]]
+        ? renderTopic(legacyPortal[parts[1]])
+        : renderAll(parts[1] === "episodes" ? "episodes" : "");
     } else if (route === "q") {
       const optIdx = parts[3] != null ? parseInt(parts[3], 10) : 0;
       html = renderQuickView(parts[1] || "episodes", parts[2] || "piano", isNaN(optIdx) ? 0 : optIdx);
@@ -1050,6 +1055,7 @@
     }
 
     main.innerHTML = html;
+    syncHeaderHeight();
 
     // highlight focused comparison smoothly
     if (route === "cmp" && parts[1]) {
@@ -1144,26 +1150,6 @@
         return;
       }
 
-      // Quick search chip
-      const qchip = e.target.closest("[data-q]");
-      if (qchip) {
-        const hs = document.getElementById("homeSearch");
-        if (hs) {
-          hs.value = qchip.getAttribute("data-q");
-          renderSearchResults(hs.value);
-          hs.focus();
-        }
-        return;
-      }
-
-      // Portal group filter
-      const pg = e.target.closest("[data-pgroup]");
-      if (pg) {
-        const [pid, grp] = pg.getAttribute("data-pgroup").split("|");
-        window._mnimPreserveScroll = true;
-        navigate(grp ? `#/p/${pid}/${encodeURIComponent(grp)}` : `#/p/${pid}`);
-        return;
-      }
 
       // Law status filter
       const ls = e.target.closest("[data-lawstatus]");
@@ -1220,6 +1206,7 @@
     document.addEventListener("keydown", (e) => { if (e.key === "Escape") closeLawModal(); });
 
     window.addEventListener("hashchange", render);
+    window.addEventListener("resize", syncHeaderHeight);
   }
 
   /* ==================== SERVICE WORKER & INIT ==================== */

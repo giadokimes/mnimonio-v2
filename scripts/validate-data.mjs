@@ -24,6 +24,7 @@ const ctx = { window: {} };
 [
   "data/core.js",
   "data/comparisons.js",
+  "data/topics.js",
   "data/scenarios-core.js",
   "data/scenarios-animals.js",
   "data/penalties.js",
@@ -40,6 +41,7 @@ const poines = W.MNIM_POINES || [];
 const openItems = W.MNIM_OPEN || [];
 const legalIndex = W.MNIM_LEGAL_INDEX || {};
 const quick = W.MNIM_QUICK || {};
+const topics = W.MNIM_TOPICS || [];
 
 const scenarioIds = new Set();
 const compareIds = new Set();
@@ -95,6 +97,29 @@ for (const s of scenarios) {
   for (const bad of forbiddenSnippets) {
     if (blob.includes(bad)) errors.push(`Scenario ${s.id}: leaked outdated/dev string "${bad}"`);
   }
+}
+
+// Validate topics: unique, known scenarios, every scenario in exactly one topic
+const topicIds = new Set();
+const topicOf = new Map();
+if (!topics.length) errors.push("MNIM_TOPICS missing or empty (data/topics.js)");
+for (const t of topics) {
+  if (!t.id) {
+    errors.push("Topic missing id");
+    continue;
+  }
+  if (topicIds.has(t.id)) errors.push(`Duplicate topic id: ${t.id}`);
+  topicIds.add(t.id);
+  if (!t.label || !t.sub) errors.push(`Topic ${t.id}: missing label or sub`);
+  if (!Array.isArray(t.items) || !t.items.length) errors.push(`Topic ${t.id}: empty items`);
+  for (const sid of t.items || []) {
+    if (!scenarioIds.has(sid)) errors.push(`Topic ${t.id}: unknown scenario "${sid}"`);
+    if (topicOf.has(sid)) errors.push(`Scenario ${sid}: in two topics (${topicOf.get(sid)}, ${t.id})`);
+    topicOf.set(sid, t.id);
+  }
+}
+for (const s of scenarios) {
+  if (!topicOf.has(s.id)) errors.push(`Scenario ${s.id}: not in any topic`);
 }
 
 // Coverage check: every single fine & poine mapped
@@ -163,6 +188,7 @@ for (const rel of assetMatches) {
 
 console.log("=== Μνημόνιο Τσέπης v2 — Data & Asset Validation ===");
 console.log(`Scenarios: ${scenarios.length} across ${portals.size} portals`);
+console.log(`Topics: ${topics.length} (${topicOf.size}/${scenarios.length} scenarios in exactly one topic)`);
 console.log(`Comparisons: ${comparisons.length} (+ ${(quick.dich || []).length} dich)`);
 console.log(`Quick checks: ${Object.keys(qCells).length} cells / ${quickOptions} options`);
 console.log(`Poines: ${poines.length} (${coveredPoines.size}/${poines.length} linked 1-to-1)`);

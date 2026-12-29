@@ -4,8 +4,8 @@
 
 window.MNIM_META = {
   app: "Μνημόνιο Τσέπης",
-  version: "2.0.0",
-  dataVersion: "2026-12-26",
+  version: "2.1.0",
+  dataVersion: "2026-12-30",
   defaultStation: "Α.Τ. Καλαμαριάς",
   defaultPhones: {
     axyp: "2310029460",

@@ -3,8 +3,8 @@
    Precache: μόνο ελαφρύ κέλυφος + ελαφρύ ευρετήριο (χωρίς τα 197 KB verbatim chunks).
    Τα verbatim chunks φορτώνονται on-demand και αποθηκεύονται δυναμικά στο RUNTIME cache. */
 
-const CACHE_SHELL = "mnim2-shell-v2.0.0";
-const CACHE_CHUNKS = "mnim2-chunks-v2.0.0";
+const CACHE_SHELL = "mnim2-shell-v2.1.0";
+const CACHE_CHUNKS = "mnim2-chunks-v2.1.0";
 
 const SHELL_ASSETS = [
   "./",
@@ -18,6 +18,7 @@ const SHELL_ASSETS = [
   "./icons/apple-touch-icon.png",
   "./data/core.js",
   "./data/comparisons.js",
+  "./data/topics.js",
   "./data/scenarios-core.js",
   "./data/scenarios-animals.js",
   "./data/penalties.js",
